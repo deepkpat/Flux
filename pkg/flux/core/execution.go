@@ -113,13 +113,14 @@ type BlockedOn struct {
 
 // ExecutionState represents the runtime state of a workflow execution
 type ExecutionState struct {
-	Status      Status     `json:"status"`       // Current status
-	CurrentNode string     `json:"current_node"` // Currently executing node
-	Variables   Variables  `json:"variables"`    // Workflow variables/scope
-	History     []Event    `json:"history"`      // Event-sourced history
-	BlockedOn   *BlockedOn `json:"blocked_on"`   // What we're waiting on (if any)
-	StartedAt   time.Time  `json:"started_at"`   // When execution started
-	UpdatedAt   time.Time  `json:"updated_at"`   // Last update time
+	Status      Status                `json:"status"`       // Current status
+	CurrentNode string                `json:"current_node"` // Currently executing node
+	Variables   Variables             `json:"variables"`    // Workflow variables/scope
+	History     []Event               `json:"history"`      // Event-sourced history
+	BlockedOn   *BlockedOn            `json:"blocked_on"`   // What we're waiting on (if any)
+	StartedAt   time.Time             `json:"started_at"`   // When execution started
+	UpdatedAt   time.Time             `json:"updated_at"`   // Last update time
+	NodeStates  map[string]NodeStatus `json:"node_states"`  // Global state of all executed nodes
 }
 
 // Variables holds workflow variables with helper methods
@@ -205,11 +206,12 @@ func NewWorkflowExecution(id, workflowID, version string) *WorkflowExecution {
 		WorkflowID:      workflowID,
 		WorkflowVersion: version,
 		State: ExecutionState{
-			Status:    StatusCreated,
-			Variables: make(Variables),
-			History:   make([]Event, 0),
-			StartedAt: now,
-			UpdatedAt: now,
+			Status:     StatusCreated,
+			Variables:  make(Variables),
+			History:    make([]Event, 0),
+			StartedAt:  now,
+			UpdatedAt:  now,
+			NodeStates: make(map[string]NodeStatus),
 		},
 		Attempt:   1,
 		CreatedAt: now,
@@ -341,6 +343,34 @@ func (e *WorkflowExecution) IsTerminal() bool {
 		return true
 	}
 	return false
+}
+
+// SetNodeState sets the state of a node
+func (e *WorkflowExecution) SetNodeState(nodeID string, status NodeStatus) {
+	if e.State.NodeStates == nil {
+		e.State.NodeStates = make(map[string]NodeStatus)
+	}
+	e.State.NodeStates[nodeID] = status
+}
+
+// GetNodeState returns the state of a node
+func (e *WorkflowExecution) GetNodeState(nodeID string) NodeStatus {
+	if e.State.NodeStates == nil {
+		return NodeStatusPending
+	}
+	status, ok := e.State.NodeStates[nodeID]
+	if !ok {
+		return NodeStatusPending
+	}
+	return status
+}
+
+// GetNodeStates returns all node states
+func (e *WorkflowExecution) GetNodeStates() map[string]NodeStatus {
+	if e.State.NodeStates == nil {
+		return make(map[string]NodeStatus)
+	}
+	return e.State.NodeStates
 }
 
 // generateEventID generates a unique event ID

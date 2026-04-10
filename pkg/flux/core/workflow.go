@@ -9,7 +9,6 @@ const (
 	NodeTypeActivity  NodeType = "activity"
 	NodeTypeWorkflow  NodeType = "workflow"
 	NodeTypeCondition NodeType = "condition"
-	NodeTypeParallel  NodeType = "parallel"
 	NodeTypeTimer     NodeType = "timer"
 	NodeTypeEmpty     NodeType = "empty"
 )
@@ -47,9 +46,6 @@ type NodeConfig struct {
 
 	// ConditionConfig for condition nodes
 	ConditionConfig *ConditionConfig `json:"condition_config,omitempty"`
-
-	// ParallelConfig for parallel execution nodes
-	ParallelConfig *ParallelConfig `json:"parallel_config,omitempty"`
 
 	// TimerConfig for timer/delay nodes
 	TimerConfig *TimerConfig `json:"timer_config,omitempty"`
@@ -91,17 +87,6 @@ type ConditionBranch struct {
 	Condition string `json:"condition"` // Optional additional condition
 }
 
-// ParallelConfig defines parallel execution branches
-type ParallelConfig struct {
-	Branches []ParallelBranch `json:"branches"` // Branches to execute in parallel
-}
-
-// ParallelBranch defines a branch in parallel execution
-type ParallelBranch struct {
-	Name   string `json:"name"`    // Branch name
-	NodeID string `json:"node_id"` // Starting node for this branch
-}
-
 // TimerConfig defines timer/delay configuration
 type TimerConfig struct {
 	Duration time.Duration `json:"duration"` // How long to wait
@@ -120,10 +105,10 @@ type Node struct {
 
 // Transition represents a directed edge between nodes
 type Transition struct {
-	FromNode  string  `json:"from_node"` // Source node ID
-	ToNode    string  `json:"to_node"`   // Target node ID
-	On        Trigger `json:"on"`        // When this transition applies
-	Condition string  `json:"condition"` // Optional: expression that must evaluate to true
+	FromNode string  `json:"from_node"` // Source node ID
+	ToNode   string  `json:"to_node"`   // Target node ID
+	On       Trigger `json:"on"`        // When this transition applies
+	Policy   string  `json:"policy"`    // Run policy: "all_success", "at_least_one", "any_success", "always"
 }
 
 // WorkflowDefinition defines a workflow blueprint
@@ -168,6 +153,41 @@ func (w *WorkflowDefinition) GetTransition(nodeID string, trigger Trigger) *Tran
 		}
 	}
 	return nil
+}
+
+// GetPredecessors returns all node IDs that are predecessors to the given node
+func (w *WorkflowDefinition) GetPredecessors(nodeID string) map[string]bool {
+	predecessors := make(map[string]bool)
+	for _, t := range w.Transitions {
+		if t.ToNode == nodeID {
+			predecessors[t.FromNode] = true
+		}
+	}
+	return predecessors
+}
+
+// GetSuccessors returns all node IDs that are successors to the given node
+func (w *WorkflowDefinition) GetSuccessors(nodeID string) []string {
+	var successors []string
+	seen := make(map[string]bool)
+	for _, t := range w.Transitions {
+		if t.FromNode == nodeID && !seen[t.ToNode] {
+			successors = append(successors, t.ToNode)
+			seen[t.ToNode] = true
+		}
+	}
+	return successors
+}
+
+// GetTransitionsTo returns all transitions targeting a specific node
+func (w *WorkflowDefinition) GetTransitionsTo(nodeID string) []*Transition {
+	var result []*Transition
+	for _, t := range w.Transitions {
+		if t.ToNode == nodeID {
+			result = append(result, t)
+		}
+	}
+	return result
 }
 
 // Validate validates the workflow definition

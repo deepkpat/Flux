@@ -38,7 +38,6 @@ func main() {
 	exec.RegisterExecutor(core.NodeTypeActivity, nodes.NewActivityNodeExecutor(registry))
 	exec.RegisterExecutor(core.NodeTypeTimer, nodes.NewTimerNodeExecutor())
 	exec.RegisterExecutor(core.NodeTypeCondition, nodes.NewConditionNodeExecutor())
-	exec.RegisterExecutor(core.NodeTypeParallel, nodes.NewParallelNodeExecutor())
 
 	// Create a simple workflow definition
 	workflow := &core.WorkflowDefinition{
